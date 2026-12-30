@@ -11,7 +11,7 @@ const phoneEmail = phone => {
 };
 
 export async function createAdminAuth({ phone, pin }) {
-  if (!/^\\d{6,}$/.test(String(pin || ''))) throw new Error('PIN must be at least 6 digits.');
+  if (!/^\d{6,}$/.test(String(pin || ''))) throw new Error('PIN must be at least 6 digits.');
   const credential = await createUserWithEmailAndPassword(auth, phoneEmail(phone), String(pin));
   return credential.user.uid;
 }
