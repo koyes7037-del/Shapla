@@ -1,0 +1,42 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null; }
+    function profile() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+    }
+    function isWorkspaceAdmin(workspaceId) {
+      return signedIn()
+        && profile().role == 'admin'
+        && profile().active == true
+        && profile().workspaceId == workspaceId
+        && request.auth.uid == workspaceId;
+    }
+    match /users/{userId} {
+      allow get: if signedIn() && (
+        request.auth.uid == userId ||
+        isWorkspaceAdmin(resource.data.workspaceId)
+      );
+      allow list: if signedIn() && profile().role == 'admin'
+        && profile().active == true
+        && resource.data.workspaceId == profile().workspaceId;
+      allow create: if signedIn()
+        && request.resource.data.role == 'employee'
+        && request.resource.data.active == true
+        && isWorkspaceAdmin(request.resource.data.workspaceId);
+      allow update: if signedIn()
+        && isWorkspaceAdmin(resource.data.workspaceId)
+        && resource.data.role == 'employee'
+        && request.resource.data.role == 'employee'
+        && request.resource.data.workspaceId == resource.data.workspaceId;
+      allow delete: if signedIn() && isWorkspaceAdmin(resource.data.workspaceId)
+        && resource.data.role == 'employee';
+    }
+    match /workspaces/{workspaceId}/members/{memberUid}/data/{dataId} {
+      allow read, write: if signedIn() && (
+        request.auth.uid == memberUid ||
+        isWorkspaceAdmin(workspaceId)
+      );
+    }
+  }
+}
