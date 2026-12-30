@@ -1,0 +1,57 @@
+import { initializeApp, deleteApp } from 'firebase/app';
+import { initializeAuth, getReactNativePersistence, signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut } from 'firebase/auth';
+import { collection, doc, getDoc, getDocs, query, where, setDoc, serverTimestamp } from 'firebase/firestore';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { firebaseApp, auth, db } from './firebase';
+
+const phoneEmail = phone => {
+  const digits = String(phone || '').replace(/\D/g, '');
+  if (digits.length < 8) throw new Error('Enter a valid mobile number.');
+  return 'u' + digits + '@login.shapla.app';
+};
+
+export async function loginWithPhonePin(phone, pin) {
+  if (!/^\d{6,}$/.test(String(pin || ''))) throw new Error('PIN must be at least 6 digits.');
+  const credential = await signInWithEmailAndPassword(auth, phoneEmail(phone), String(pin));
+  const snap = await getDoc(doc(db, 'users', credential.user.uid));
+  if (!snap.exists()) {
+    await signOut(auth);
+    throw new Error('This account is not registered in Shapla. Ask the administrator.');
+  }
+  return { uid: credential.user.uid, ...snap.data() };
+}
+
+export async function createEmployeeAccount({ phone, pin, name, workspaceId, company }) {
+  if (!/^\d{6,}$/.test(String(pin || ''))) throw new Error('Employee PIN must be at least 6 digits.');
+  const secondary = initializeApp(firebaseApp.options, 'employee-' + Date.now());
+  try {
+    const secondaryAuth = initializeAuth(secondary, { persistence: getReactNativePersistence(AsyncStorage) });
+    const credential = await createUserWithEmailAndPassword(secondaryAuth, phoneEmail(phone), String(pin));
+    const profile = { name: String(name).trim(), phone: String(phone).trim(), role: 'employee', workspaceId, company: company || '', active: true, createdAt: serverTimestamp() };
+    await setDoc(doc(db, 'users', credential.user.uid), profile);
+    await signOut(secondaryAuth);
+    return { id: credential.user.uid, ...profile, createdAt: null };
+  } finally {
+    await deleteApp(secondary);
+  }
+}
+
+export async function loadMemberData(profile) {
+  const path = collection(db, 'workspaces', profile.workspaceId, 'members', profile.uid, 'data');
+  const snaps = await getDocs(path);
+  const result = {};
+  snaps.forEach(s => { result[s.id] = s.data().value; });
+  return result;
+}
+
+export async function saveMemberData(profile, key, value) {
+  await setDoc(doc(db, 'workspaces', profile.workspaceId, 'members', profile.uid, 'data', key), { value, updatedAt: serverTimestamp() });
+}
+
+export async function listEmployees(workspaceId) {
+  const q = query(collection(db, 'users'), where('workspaceId', '==', workspaceId), where('role', '==', 'employee'));
+  const snaps = await getDocs(q);
+  return snaps.docs.map(s => ({ id: s.id, ...s.data() }));
+}
+
+export async function logoutCloud() { await signOut(auth); }
