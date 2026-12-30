@@ -20,7 +20,7 @@ export async function loginWithPhonePin(phone, pin) {
   if (!/^\d{6,}$/.test(String(pin || ''))) throw new Error('PIN must be at least 6 digits.');
   const credential = await signInWithEmailAndPassword(auth, phoneEmail(phone), String(pin));
   const snap = await getDoc(doc(db, 'users', credential.user.uid));
-  if (!snap.exists()) {
+  if (!snap.exists() || snap.data().active === false) {
     await signOut(auth);
     throw new Error('This account is not registered in Shapla. Ask the administrator.');
   }
