@@ -3,6 +3,7 @@ import {SafeAreaView, View, Text, TextInput, TouchableOpacity, ScrollView, Alert
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Print from 'expo-print';
 import * as Sharing from 'expo-sharing';
+import { auth, db } from './firebase';
 
 const C={green:'#16834A',dark:'#145C39',pale:'#EAF7EE',bg:'#F4FBF6',ink:'#173326',muted:'#718477',white:'#FFFFFF',line:'#DCEBE0',orange:'#F4A340',red:'#D92D20'};
 const money=n=>'৳'+Number(n||0).toLocaleString('en-BD',{minimumFractionDigits:2,maximumFractionDigits:2});
