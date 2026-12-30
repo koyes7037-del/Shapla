@@ -10,6 +10,12 @@ const phoneEmail = phone => {
   return 'u' + digits + '@login.shapla.app';
 };
 
+export async function createAdminAuth({ phone, pin }) {
+  if (!/^\\d{6,}$/.test(String(pin || ''))) throw new Error('PIN must be at least 6 digits.');
+  const credential = await createUserWithEmailAndPassword(auth, phoneEmail(phone), String(pin));
+  return credential.user.uid;
+}
+
 export async function loginWithPhonePin(phone, pin) {
   if (!/^\d{6,}$/.test(String(pin || ''))) throw new Error('PIN must be at least 6 digits.');
   const credential = await signInWithEmailAndPassword(auth, phoneEmail(phone), String(pin));
