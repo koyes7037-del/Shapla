@@ -6,6 +6,9 @@ on:
     branches: [main]
     paths:
       - "App.js"
+      - "cloud.js"
+      - "firebase.js"
+      - "firestore.rules"
       - "app.json"
       - "package.json"
       - "package-lock.json"
