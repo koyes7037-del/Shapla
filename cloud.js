@@ -43,7 +43,10 @@ export async function createEmployeeAccount({ phone, pin, name, workspaceId, com
 }
 
 export async function loadMemberData(profile) {
-  const path = collection(db, 'workspaces', profile.workspaceId, 'members', profile.uid, 'data');
+  const workspaceId = String(profile?.workspaceId || profile?.uid || '').trim();
+  const memberUid = String(profile?.uid || '').trim();
+  if (!workspaceId || !memberUid) throw new Error('Account profile is missing its workspace ID or user ID.');
+  const path = collection(db, 'workspaces', workspaceId, 'members', memberUid, 'data');
   const snaps = await getDocs(path);
   const result = {};
   snaps.forEach(s => { result[s.id] = s.data().value; });
@@ -51,7 +54,10 @@ export async function loadMemberData(profile) {
 }
 
 export async function saveMemberData(profile, key, value) {
-  await setDoc(doc(db, 'workspaces', profile.workspaceId, 'members', profile.uid, 'data', key), { value, updatedAt: serverTimestamp() });
+  const workspaceId = String(profile?.workspaceId || profile?.uid || '').trim();
+  const memberUid = String(profile?.uid || '').trim();
+  if (!workspaceId || !memberUid) throw new Error('Account profile is missing its workspace ID or user ID.');
+  await setDoc(doc(db, 'workspaces', workspaceId, 'members', memberUid, 'data', key), { value, updatedAt: serverTimestamp() });
 }
 
 export async function listEmployees(workspaceId) {
