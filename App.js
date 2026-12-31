@@ -1,5 +1,5 @@
 import React, {useEffect, useMemo, useState} from 'react';
-import {SafeAreaView, View, Text, TextInput, TouchableOpacity, ScrollView, Alert, StatusBar, BackHandler} from 'react-native';
+import {SafeAreaView, View, Text, TextInput, TouchableOpacity, ScrollView, Alert, StatusBar, BackHandler, Image} from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Print from 'expo-print';
 import * as Sharing from 'expo-sharing';
@@ -78,7 +78,7 @@ export default function App(){
  const header=(title)=><View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between',paddingVertical:12}}><TouchableOpacity onPress={()=>setScreen('Dashboard')}><Text style={{fontSize:25,color:C.green}}>‹</Text></TouchableOpacity><Text style={{fontSize:18,fontWeight:'800',color:C.ink}}>{title}</Text><TouchableOpacity onPress={()=>Alert.alert('Settings','Profile and settings will be added in a later update.')}><Text style={{fontSize:23,color:C.green}}>⋮</Text></TouchableOpacity></View>;
  const invoicePreview=()=>{const inv=previewInvoice||currentInvoice();return <Card style={{padding:14}}>
   <View style={{flexDirection:'row',justifyContent:'space-between',alignItems:'center',borderBottomWidth:2,borderColor:C.green,paddingBottom:10}}>
-   <Text style={{fontSize:30}}>🌸</Text><View style={{alignItems:'flex-end'}}><Text style={{fontSize:22,fontWeight:'900',color:C.dark}}>INVOICE</Text><Text style={{fontSize:12,color:C.dark,fontWeight:'700'}}>No: INV-{inv.id}</Text></View>
+   <View style={{width:82,height:82,borderRadius:14,backgroundColor:'#FFFFFF',borderWidth:1,borderColor:C.line,alignItems:'center',justifyContent:'center',overflow:'hidden'}}><Image source={require('./assets/shapla-logo.jpg')} style={{width:78,height:78}} resizeMode="contain" /></View><View style={{alignItems:'flex-end'}}><Text style={{fontSize:22,fontWeight:'900',color:C.dark}}>INVOICE</Text><Text style={{fontSize:12,color:C.dark,fontWeight:'700'}}>No: INV-{inv.id}</Text></View>
   </View>
   <View style={{flexDirection:'row',justifyContent:'space-between',marginTop:12}}><View style={{flex:1}}><Text style={{fontSize:15,fontWeight:'800',color:C.ink}}>{inv.company||'YOUR COMPANY NAME'}</Text><Small>Business Address</Small><Small>Phone: {inv.companyPhone||'-'}</Small></View><View style={{alignItems:'flex-end'}}><Small>DATE</Small><Text style={{fontSize:12,color:C.ink}}>{inv.date}</Text></View></View>
   <View style={{backgroundColor:C.pale,borderRadius:10,padding:10,marginTop:12}}><Small>BILL TO</Small><Text style={{fontSize:15,fontWeight:'800',color:C.dark}}>{inv.outlet||'Outlet name'}</Text><Small>Owner: {inv.owner||'-'}  |  Phone: {inv.outletPhone||'-'}</Small></View>
