@@ -32,6 +32,11 @@ service cloud.firestore {
       allow delete: if signedIn() && isWorkspaceAdmin(resource.data.workspaceId)
         && resource.data.role == 'employee';
     }
+    match /workspaces/{workspaceId}/data/{dataId} {
+      allow read, write: if signedIn()
+        && profile().active == true
+        && profile().workspaceId == workspaceId;
+    }
     match /workspaces/{workspaceId}/members/{memberUid}/data/{dataId} {
       allow read, write: if signedIn() && (
         request.auth.uid == memberUid ||
