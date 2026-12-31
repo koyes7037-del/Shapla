@@ -46,10 +46,19 @@ export async function loadMemberData(profile) {
   const workspaceId = String(profile?.workspaceId || profile?.uid || '').trim();
   const memberUid = String(profile?.uid || '').trim();
   if (!workspaceId || !memberUid) throw new Error('Account profile is missing its workspace ID or user ID.');
-  const path = collection(db, 'workspaces', workspaceId, 'members', memberUid, 'data');
-  const snaps = await getDocs(path);
+  const sharedPath = collection(db, 'workspaces', workspaceId, 'data');
+  const sharedSnaps = await getDocs(sharedPath);
   const result = {};
-  snaps.forEach(s => { result[s.id] = s.data().value; });
+  sharedSnaps.forEach(s => { result[s.id] = s.data().value; });
+  if (sharedSnaps.empty && profile.role === 'admin') {
+    const legacyPath = collection(db, 'workspaces', workspaceId, 'members', memberUid, 'data');
+    const legacySnaps = await getDocs(legacyPath);
+    for (const item of legacySnaps.docs) {
+      const value = item.data().value;
+      result[item.id] = value;
+      await setDoc(doc(db, 'workspaces', workspaceId, 'data', item.id), { value, updatedAt: serverTimestamp() });
+    }
+  }
   return result;
 }
 
@@ -57,7 +66,7 @@ export async function saveMemberData(profile, key, value) {
   const workspaceId = String(profile?.workspaceId || profile?.uid || '').trim();
   const memberUid = String(profile?.uid || '').trim();
   if (!workspaceId || !memberUid) throw new Error('Account profile is missing its workspace ID or user ID.');
-  await setDoc(doc(db, 'workspaces', workspaceId, 'members', memberUid, 'data', key), { value, updatedAt: serverTimestamp() });
+  await setDoc(doc(db, 'workspaces', workspaceId, 'data', key), { value, updatedAt: serverTimestamp() });
 }
 
 export async function listEmployees(workspaceId) {
