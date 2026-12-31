@@ -1,6 +1,6 @@
 import { initializeApp, deleteApp } from 'firebase/app';
 import { initializeAuth, getReactNativePersistence, signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut } from 'firebase/auth';
-import { collection, doc, getDoc, getDocs, query, where, setDoc, serverTimestamp } from 'firebase/firestore';
+import { collection, doc, getDoc, getDocs, query, where, setDoc, deleteDoc, serverTimestamp } from 'firebase/firestore';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { firebaseApp, auth, db } from './firebase';
 
@@ -67,3 +67,8 @@ export async function listEmployees(workspaceId) {
 }
 
 export async function logoutCloud() { await signOut(auth); }
+
+export async function deleteEmployeeAccount(employeeUid, workspaceId) {
+  if (!employeeUid || !workspaceId) throw new Error('Employee account details are missing.');
+  await deleteDoc(doc(db, 'users', employeeUid));
+}
