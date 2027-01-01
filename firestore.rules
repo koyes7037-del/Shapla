@@ -19,7 +19,7 @@ service cloud.firestore {
       );
       allow list: if signedIn() && profile().role == 'admin'
         && profile().active == true
-        && resource.data.workspaceId == profile().workspaceId;
+        && resource.data.workspaceId == profile().get('workspaceId', request.auth.uid);
       allow create: if signedIn()
         && request.resource.data.role == 'employee'
         && request.resource.data.active == true
