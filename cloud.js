@@ -126,7 +126,7 @@ export async function deleteEmployeeAccount(employeeUid, workspaceId) {
 }
 
 export async function saveEmployeeMonthlyTarget(employeeUid, workspaceId, monthKey, targetAmount) {
-  if (!employeeUid || !workspaceId || !/^\\d{4}-\\d{2}$/.test(String(monthKey))) throw new Error('Employee and month details are required.');
+  if (!employeeUid || !workspaceId || !/^\d{4}-\d{2}$/.test(String(monthKey))) throw new Error('Employee and month details are required.');
   const amount = Number(targetAmount);
   if (!Number.isFinite(amount) || amount < 0) throw new Error('Monthly target must be zero or more.');
   const ref = doc(db, 'users', String(employeeUid));
