@@ -87,5 +87,10 @@ export async function logoutCloud() { await signOut(auth); }
 
 export async function deleteEmployeeAccount(employeeUid, workspaceId) {
   if (!employeeUid || !workspaceId) throw new Error('Employee account details are missing.');
-  await deleteDoc(doc(db, 'users', employeeUid));
+  const ref = doc(db, 'users', employeeUid);
+  const snap = await getDoc(ref);
+  if (!snap.exists() || snap.data().workspaceId !== workspaceId || snap.data().role !== 'employee') {
+    throw new Error('Employee account not found in this workspace.');
+  }
+  await setDoc(ref, { active: false, updatedAt: serverTimestamp() }, { merge: true });
 }
