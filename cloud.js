@@ -1,4 +1,5 @@
 import { initializeApp, deleteApp } from 'firebase/app';
+import { getFunctions, httpsCallable } from 'firebase/functions';
 import { initializeAuth, getReactNativePersistence, signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut } from 'firebase/auth';
 import { collection, doc, getDoc, getDocs, query, where, setDoc, deleteDoc, serverTimestamp } from 'firebase/firestore';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -91,12 +92,22 @@ export async function logoutCloud() { await signOut(auth); }
 
 export async function deleteEmployeeAccount(employeeUid, workspaceId) {
   if (!employeeUid || !workspaceId) throw new Error('Employee account details are missing.');
-  const ref = doc(db, 'users', employeeUid);
+  const callable = httpsCallable(getFunctions(firebaseApp), 'deleteEmployeeAccount');
+  const result = await callable({ employeeUid: String(employeeUid), workspaceId: String(workspaceId) });
+  if (!result?.data?.success) throw new Error('Employee account deletion was not confirmed by the server.');
+  return result.data;
+}
+
+export async function saveEmployeeMonthlyTarget(employeeUid, workspaceId, monthKey, targetAmount) {
+  if (!employeeUid || !workspaceId || !/^\\d{4}-\\d{2}$/.test(String(monthKey))) throw new Error('Employee and month details are required.');
+  const amount = Number(targetAmount);
+  if (!Number.isFinite(amount) || amount < 0) throw new Error('Monthly target must be zero or more.');
+  const ref = doc(db, 'users', String(employeeUid));
   const snap = await getDoc(ref);
-  if (!snap.exists() || snap.data().workspaceId !== workspaceId || snap.data().role !== 'employee') {
-    throw new Error('Employee account not found in this workspace.');
-  }
-  await setDoc(ref, { active: false, updatedAt: serverTimestamp() }, { merge: true });
+  if (!snap.exists() || snap.data().workspaceId !== workspaceId || snap.data().role !== 'employee') throw new Error('Employee account not found in this workspace.');
+  const monthlyTargets = { ...(snap.data().monthlyTargets || {}), [monthKey]: amount };
+  await setDoc(ref, { monthlyTargets, monthlyTarget: amount, monthlyTargetMonth: monthKey, updatedAt: serverTimestamp() }, { merge: true });
+  return { employeeUid: String(employeeUid), monthKey: String(monthKey), targetAmount: amount, monthlyTargets };
 }
 
 
