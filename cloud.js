@@ -58,12 +58,12 @@ export const companyKey = value => encodeURIComponent(String(value || '').trim()
 
 export async function createEmployeeAccount({ phone, pin, name, workspaceId, company, companyId, monthlyTarget }) {
   if (!/^\d{6,}$/.test(String(pin || ''))) throw new Error('Employee PIN must be at least 6 digits.');
+  const safeCompanyId = String(companyId || companyKey(company)).trim();
+  if (!safeCompanyId) throw new Error('Employee company assignment is required.');
   const secondary = initializeApp(firebaseApp.options, 'employee-' + Date.now());
   try {
     const secondaryAuth = initializeAuth(secondary, { persistence: getReactNativePersistence(AsyncStorage) });
     const credential = await createUserWithEmailAndPassword(secondaryAuth, phoneEmail(phone), String(pin));
-    const safeCompanyId = String(companyId || companyKey(company)).trim();
-    if (!safeCompanyId) throw new Error('Employee company assignment is required.');
     const targetAmount = Math.max(0, Number(monthlyTarget) || 0);
     const now = new Date();
     const monthKey = now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0');
