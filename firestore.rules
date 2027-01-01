@@ -53,15 +53,18 @@ service cloud.firestore {
       );
     }
 
-    // Employee activity is isolated by owner UID; administrators retain workspace oversight.
+    // Employee activity is isolated by owner UID; only approved record collections are exposed.
     match /workspaces/{workspaceId}/employeeData/{employeeUid}/{recordType}/{recordId} {
-      allow read: if isWorkspaceAdmin(workspaceId) || isAssignedEmployee(workspaceId, employeeUid);
-      allow create, update: if (
+      function validRecordType() {
+        return recordType in ['outlets', 'orders', 'invoices', 'dueCollections', 'deliveries'];
+      }
+      allow read: if validRecordType() && (isWorkspaceAdmin(workspaceId) || isAssignedEmployee(workspaceId, employeeUid));
+      allow create, update: if validRecordType() && (
         isWorkspaceAdmin(workspaceId) || isAssignedEmployee(workspaceId, employeeUid)
       )
       && request.resource.data.ownerUid == employeeUid
       && request.resource.data.workspaceId == workspaceId;
-      allow delete: if isWorkspaceAdmin(workspaceId) || isAssignedEmployee(workspaceId, employeeUid);
+      allow delete: if validRecordType() && (isWorkspaceAdmin(workspaceId) || isAssignedEmployee(workspaceId, employeeUid));
     }
 
     // Company product catalog: employees can read only their assigned company's products.
@@ -79,7 +82,7 @@ service cloud.firestore {
       allow read: if isWorkspaceAdmin(workspaceId) || (
         isActiveWorkspaceMember(workspaceId)
         && profile().role == 'employee'
-        && request.auth.uid in resource.data.assignedEmployeeUids
+        && request.auth.uid in resource.data.get('assignedEmployeeUids', [])
       );
       allow create, update, delete: if isWorkspaceAdmin(workspaceId);
     }
