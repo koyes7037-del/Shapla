@@ -122,7 +122,7 @@ export async function listScopedRecords(profile, kind, employeeUid) {
   let owners;
   if (role === 'admin') {
     if (employeeUid) owners = [String(employeeUid)];
-    else owners = (await listEmployees(workspaceId)).map(item => item.id);
+    else owners = [uid, ...(await listEmployees(workspaceId)).map(item => item.id)];
   } else if (role === 'employee') {
     if (employeeUid && String(employeeUid) !== uid) throw new Error('Employees can only view their own records.');
     owners = [uid];
