@@ -94,3 +94,109 @@ export async function deleteEmployeeAccount(employeeUid, workspaceId) {
   }
   await setDoc(ref, { active: false, updatedAt: serverTimestamp() }, { merge: true });
 }
+
+
+// Scoped records keep employee-owned activity separate from workspace-wide legacy arrays.
+function requireWorkspaceProfile(profile) {
+  const workspaceId = String(profile?.workspaceId || profile?.uid || '').trim();
+  const uid = String(profile?.uid || '').trim();
+  if (!workspaceId || !uid || profile?.active === false) {
+    throw new Error('Active account and workspace details are required.');
+  }
+  return { workspaceId, uid, role: profile.role, companyId: String(profile.companyId || '').trim() };
+}
+
+function assertRecordCollection(kind) {
+  const allowed = ['outlets', 'orders', 'invoices', 'dueCollections', 'deliveries'];
+  if (!allowed.includes(kind)) throw new Error('Unsupported employee record type.');
+  return kind;
+}
+
+export async function listScopedRecords(profile, kind, employeeUid) {
+  const { workspaceId, uid, role } = requireWorkspaceProfile(profile);
+  const safeKind = assertRecordCollection(kind);
+  let owners;
+  if (role === 'admin') {
+    if (employeeUid) owners = [String(employeeUid)];
+    else owners = (await listEmployees(workspaceId)).map(item => item.id);
+  } else if (role === 'employee') {
+    if (employeeUid && String(employeeUid) !== uid) throw new Error('Employees can only view their own records.');
+    owners = [uid];
+  } else {
+    throw new Error('Unsupported account role.');
+  }
+  const result = [];
+  for (const ownerUid of owners) {
+    const path = collection(db, 'workspaces', workspaceId, 'employeeData', ownerUid, safeKind);
+    const snaps = await getDocs(path);
+    snaps.forEach(s => result.push({ id: s.id, ...s.data(), ownerUid }));
+  }
+  return result;
+}
+
+export async function saveScopedRecord(profile, kind, record, employeeUid) {
+  const { workspaceId, uid, role } = requireWorkspaceProfile(profile);
+  const safeKind = assertRecordCollection(kind);
+  const ownerUid = role === 'admin' && employeeUid ? String(employeeUid) : uid;
+  if (role !== 'admin' && role !== 'employee') throw new Error('Unsupported account role.');
+  if (role === 'employee' && ownerUid !== uid) throw new Error('Employees can only save their own records.');
+  const id = String(record?.id || '').trim();
+  if (!id) throw new Error('Record ID is required.');
+  const payload = { ...record, id, ownerUid, workspaceId, updatedAt: serverTimestamp() };
+  await setDoc(doc(db, 'workspaces', workspaceId, 'employeeData', ownerUid, safeKind, id), payload, { merge: true });
+  return payload;
+}
+
+export async function deleteScopedRecord(profile, kind, recordId, employeeUid) {
+  const { workspaceId, uid, role } = requireWorkspaceProfile(profile);
+  const safeKind = assertRecordCollection(kind);
+  const ownerUid = role === 'admin' && employeeUid ? String(employeeUid) : uid;
+  if (role !== 'admin' && role !== 'employee') throw new Error('Unsupported account role.');
+  if (role === 'employee' && ownerUid !== uid) throw new Error('Employees can only delete their own records.');
+  await deleteDoc(doc(db, 'workspaces', workspaceId, 'employeeData', ownerUid, safeKind, String(recordId)));
+}
+
+export async function listCompanyProducts(profile, companyId) {
+  const { workspaceId, role, companyId: assignedCompanyId } = requireWorkspaceProfile(profile);
+  const safeCompanyId = String(companyId || assignedCompanyId).trim();
+  if (!safeCompanyId) throw new Error('Company assignment is required.');
+  if (role === 'employee' && safeCompanyId !== assignedCompanyId) {
+    throw new Error('Employees can only view products for their assigned company.');
+  }
+  const snaps = await getDocs(collection(db, 'workspaces', workspaceId, 'companies', safeCompanyId, 'products'));
+  return snaps.docs.map(s => ({ id: s.id, ...s.data(), companyId: safeCompanyId }));
+}
+
+export async function saveCompanyProduct(profile, companyId, product) {
+  const { workspaceId, role } = requireWorkspaceProfile(profile);
+  if (role !== 'admin') throw new Error('Only administrators can manage company products.');
+  const safeCompanyId = String(companyId || '').trim();
+  const id = String(product?.id || '').trim();
+  if (!safeCompanyId || !id) throw new Error('Company and product IDs are required.');
+  const payload = { ...product, id, companyId: safeCompanyId, workspaceId, updatedAt: serverTimestamp() };
+  await setDoc(doc(db, 'workspaces', workspaceId, 'companies', safeCompanyId, 'products', id), payload, { merge: true });
+  return payload;
+}
+
+export async function listAssignedSlabs(profile) {
+  const { workspaceId, uid, role } = requireWorkspaceProfile(profile);
+  const slabs = collection(db, 'workspaces', workspaceId, 'slabs');
+  const snaps = role === 'admin'
+    ? await getDocs(slabs)
+    : await getDocs(query(slabs, where('assignedEmployeeUids', 'array-contains', uid)));
+  return snaps.docs.map(s => ({ id: s.id, ...s.data() }));
+}
+
+export async function saveSlab(profile, slab) {
+  const { workspaceId, role } = requireWorkspaceProfile(profile);
+  if (role !== 'admin') throw new Error('Only administrators can create or assign Slabs.');
+  const id = String(slab?.id || '').trim();
+  const target = Number(slab?.targetAmount);
+  if (!id || !Number.isFinite(target) || target <= 0) throw new Error('A Slab ID and positive target amount are required.');
+  const assignedEmployeeUids = Array.isArray(slab.assignedEmployeeUids)
+    ? [...new Set(slab.assignedEmployeeUids.map(String).filter(Boolean))]
+    : [];
+  const payload = { ...slab, id, targetAmount: target, assignedEmployeeUids, workspaceId, updatedAt: serverTimestamp() };
+  await setDoc(doc(db, 'workspaces', workspaceId, 'slabs', id), payload, { merge: true });
+  return payload;
+}
