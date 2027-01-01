@@ -33,13 +33,17 @@ export async function loginWithPhonePin(phone, pin) {
   return { uid: credential.user.uid, ...data, workspaceId };
 }
 
-export async function createEmployeeAccount({ phone, pin, name, workspaceId, company }) {
+export const companyKey = value => encodeURIComponent(String(value || '').trim().toLocaleLowerCase());
+
+export async function createEmployeeAccount({ phone, pin, name, workspaceId, company, companyId }) {
   if (!/^\d{6,}$/.test(String(pin || ''))) throw new Error('Employee PIN must be at least 6 digits.');
   const secondary = initializeApp(firebaseApp.options, 'employee-' + Date.now());
   try {
     const secondaryAuth = initializeAuth(secondary, { persistence: getReactNativePersistence(AsyncStorage) });
     const credential = await createUserWithEmailAndPassword(secondaryAuth, phoneEmail(phone), String(pin));
-    const profile = { name: String(name).trim(), phone: String(phone).trim(), role: 'employee', workspaceId, company: company || '', active: true, createdAt: serverTimestamp() };
+    const safeCompanyId = String(companyId || companyKey(company)).trim();
+    if (!safeCompanyId) throw new Error('Employee company assignment is required.');
+    const profile = { name: String(name).trim(), phone: String(phone).trim(), role: 'employee', workspaceId, company: String(company || '').trim(), companyId: safeCompanyId, active: true, createdAt: serverTimestamp() };
     await setDoc(doc(db, 'users', credential.user.uid), profile);
     await signOut(secondaryAuth);
     return { id: credential.user.uid, ...profile, createdAt: null };
