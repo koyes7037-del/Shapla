@@ -9,7 +9,7 @@ service cloud.firestore {
       return signedIn()
         && profile().role == 'admin'
         && profile().active == true
-        && profile().workspaceId == workspaceId
+        && profile().get('workspaceId', request.auth.uid) == workspaceId
         && request.auth.uid == workspaceId;
     }
     match /users/{userId} {
@@ -35,7 +35,7 @@ service cloud.firestore {
     match /workspaces/{workspaceId}/data/{dataId} {
       allow read, write: if signedIn()
         && profile().active == true
-        && profile().workspaceId == workspaceId;
+        && profile().get('workspaceId', request.auth.uid) == workspaceId;
     }
     match /workspaces/{workspaceId}/members/{memberUid}/data/{dataId} {
       allow read, write: if signedIn() && (
