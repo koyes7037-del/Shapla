@@ -50,7 +50,8 @@ service cloud.firestore {
 
     // Legacy shared data remains unchanged during migration.
     match /workspaces/{workspaceId}/data/{dataId} {
-      allow read, write: if isActiveWorkspaceMember(workspaceId);
+      allow read: if isActiveWorkspaceMember(workspaceId);
+      allow write: if isWorkspaceAdmin(workspaceId);
     }
     match /workspaces/{workspaceId}/members/{memberUid}/data/{dataId} {
       allow read, write: if signedIn() && (
