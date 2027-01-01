@@ -31,6 +31,14 @@ jobs:
           java-version: "17"
       - name: Install dependencies
         run: npm install
+      - name: Deploy Firestore rules (when credentials are configured)
+        if: env.FIREBASE_SERVICE_ACCOUNT != ''
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        run: |
+          echo "$FIREBASE_SERVICE_ACCOUNT" > "$RUNNER_TEMP/firebase-service-account.json"
+          export GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/firebase-service-account.json"
+          npx --yes firebase-tools deploy --only firestore:rules --project shapla-5517
       - name: Generate Android project
         run: npx expo prebuild --platform android --no-install
       - name: Build release APK
