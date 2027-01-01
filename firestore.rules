@@ -54,8 +54,9 @@ service cloud.firestore {
       allow write: if isWorkspaceAdmin(workspaceId);
     }
     match /workspaces/{workspaceId}/members/{memberUid}/data/{dataId} {
-      allow read, write: if signedIn() && (
-        request.auth.uid == memberUid || isWorkspaceAdmin(workspaceId)
+      allow read, write: if isWorkspaceAdmin(workspaceId) || (
+        isActiveWorkspaceMember(workspaceId)
+        && request.auth.uid == memberUid
       );
     }
 
