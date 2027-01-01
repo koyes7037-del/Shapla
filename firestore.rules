@@ -63,7 +63,7 @@ service cloud.firestore {
     // Employee activity is isolated by owner UID; only approved record collections are exposed.
     match /workspaces/{workspaceId}/employeeData/{employeeUid}/{recordType}/{recordId} {
       function validRecordType() {
-        return recordType in ['outlets', 'orders', 'invoices', 'dueCollections', 'deliveries'];
+        return recordType in ['outlets', 'orders', 'invoices', 'dueCollections', 'deliveries', 'attendance', 'locationRequests'];
       }
       allow read: if validRecordType() && (isWorkspaceAdmin(workspaceId) || isAssignedEmployee(workspaceId, employeeUid));
       allow create, update: if validRecordType() && (
