@@ -24,7 +24,13 @@ export async function loginWithPhonePin(phone, pin) {
     await signOut(auth);
     throw new Error('This account is not registered in Shapla. Ask the administrator.');
   }
-  return { uid: credential.user.uid, ...snap.data() };
+  const data = snap.data();
+  const workspaceId = String(data.workspaceId || (data.role === 'admin' ? credential.user.uid : '')).trim();
+  if (!workspaceId) {
+    await signOut(auth);
+    throw new Error('Account profile is missing its workspace ID. Ask the administrator to correct the account.');
+  }
+  return { uid: credential.user.uid, ...data, workspaceId };
 }
 
 export async function createEmployeeAccount({ phone, pin, name, workspaceId, company }) {
@@ -70,7 +76,9 @@ export async function saveMemberData(profile, key, value) {
 }
 
 export async function listEmployees(workspaceId) {
-  const q = query(collection(db, 'users'), where('workspaceId', '==', workspaceId), where('role', '==', 'employee'));
+  const safeWorkspaceId = String(workspaceId || '').trim();
+  if (!safeWorkspaceId) return [];
+  const q = query(collection(db, 'users'), where('workspaceId', '==', safeWorkspaceId), where('role', '==', 'employee'));
   const snaps = await getDocs(q);
   return snaps.docs.map(s => ({ id: s.id, ...s.data() }));
 }
