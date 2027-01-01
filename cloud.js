@@ -1,5 +1,4 @@
 import { initializeApp, deleteApp } from 'firebase/app';
-import { getFunctions, httpsCallable } from 'firebase/functions';
 import { initializeAuth, getReactNativePersistence, signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut } from 'firebase/auth';
 import { collection, doc, getDoc, getDocs, query, where, setDoc, deleteDoc, serverTimestamp } from 'firebase/firestore';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -95,10 +94,20 @@ export async function logoutCloud() { await signOut(auth); }
 
 export async function deleteEmployeeAccount(employeeUid, workspaceId) {
   if (!employeeUid || !workspaceId) throw new Error('Employee account details are missing.');
-  const callable = httpsCallable(getFunctions(firebaseApp), 'deleteEmployeeAccount');
-  const result = await callable({ employeeUid: String(employeeUid), workspaceId: String(workspaceId) });
-  if (!result?.data?.success) throw new Error('Employee account deletion was not confirmed by the server.');
-  return result.data;
+  const uid = String(employeeUid);
+  const safeWorkspaceId = String(workspaceId);
+  const ref = doc(db, 'users', uid);
+  const snap = await getDoc(ref);
+  if (!snap.exists() || snap.data().workspaceId !== safeWorkspaceId || snap.data().role !== 'employee') {
+    throw new Error('Employee account not found in this workspace.');
+  }
+  // Never remove an employee profile while activity records still exist.
+  for (const kind of ['outlets', 'orders', 'invoices', 'dueCollections', 'deliveries']) {
+    const records = await getDocs(collection(db, 'workspaces', safeWorkspaceId, 'employeeData', uid, kind));
+    if (!records.empty) throw new Error('এই কর্মীর রেকর্ড পাওয়া গেছে। ইতিহাস মুছে যাওয়ার ঝুঁকি থাকায় ডিলিট বন্ধ রাখা হয়েছে।');
+  }
+  await deleteDoc(ref);
+  return { success: true, profileDeleted: true, authDeletionRequired: true };
 }
 
 export async function saveEmployeeMonthlyTarget(employeeUid, workspaceId, monthKey, targetAmount) {
