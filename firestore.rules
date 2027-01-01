@@ -30,10 +30,15 @@ service cloud.firestore {
       allow list: if signedIn() && profile().role == 'admin'
         && profile().active == true
         && resource.data.workspaceId == profile().get('workspaceId', request.auth.uid);
-      allow create: if signedIn()
-        && request.resource.data.role == 'employee'
-        && request.resource.data.active == true
-        && isWorkspaceAdmin(request.resource.data.workspaceId);
+      allow create: if signedIn() && (
+        (request.auth.uid == userId
+          && request.resource.data.role == 'admin'
+          && request.resource.data.workspaceId == request.auth.uid
+          && request.resource.data.active == true)
+        || (request.resource.data.role == 'employee'
+          && request.resource.data.active == true
+          && isWorkspaceAdmin(request.resource.data.workspaceId))
+      );
       allow update: if signedIn()
         && isWorkspaceAdmin(resource.data.workspaceId)
         && resource.data.role == 'employee'
