@@ -44,7 +44,10 @@ export async function createEmployeeAccount({ phone, pin, name, workspaceId, com
     const credential = await createUserWithEmailAndPassword(secondaryAuth, phoneEmail(phone), String(pin));
     const safeCompanyId = String(companyId || companyKey(company)).trim();
     if (!safeCompanyId) throw new Error('Employee company assignment is required.');
-    const profile = { name: String(name).trim(), phone: String(phone).trim(), role: 'employee', workspaceId, company: String(company || '').trim(), companyId: safeCompanyId, monthlyTarget: Math.max(0, Number(monthlyTarget) || 0), active: true, createdAt: serverTimestamp() };
+    const targetAmount = Math.max(0, Number(monthlyTarget) || 0);
+    const now = new Date();
+    const monthKey = now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0');
+    const profile = { name: String(name).trim(), phone: String(phone).trim(), role: 'employee', workspaceId, company: String(company || '').trim(), companyId: safeCompanyId, monthlyTarget: targetAmount, monthlyTargetMonth: monthKey, monthlyTargets: { [monthKey]: targetAmount }, active: true, createdAt: serverTimestamp() };
     await setDoc(doc(db, 'users', credential.user.uid), profile);
     await signOut(secondaryAuth);
     return { id: credential.user.uid, ...profile, createdAt: null };
