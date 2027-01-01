@@ -1,6 +1,6 @@
 import { initializeApp, deleteApp } from 'firebase/app';
-import { initializeAuth, getReactNativePersistence, signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut } from 'firebase/auth';
-import { collection, doc, getDoc, getDocs, query, where, setDoc, deleteDoc, serverTimestamp } from 'firebase/firestore';
+import { initializeAuth, getReactNativePersistence, signInWithEmailAndPassword, createUserWithEmailAndPassword, deleteUser, signOut } from 'firebase/auth';
+import { collection, doc, getDoc, getDocs, query, where, setDoc, deleteDoc, writeBatch, serverTimestamp } from 'firebase/firestore';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { firebaseApp, auth, db } from './firebase';
 
@@ -18,18 +18,24 @@ export async function createAdminAuth({ phone, pin, name, company }) {
   const credential = await createUserWithEmailAndPassword(auth, phoneEmail(phone), String(pin));
   const uid = credential.user.uid;
   const companyId = companyKey(safeCompany);
-  await setDoc(doc(db, 'users', uid), {
-    name: safeName,
-    phone: String(phone).trim(),
-    company: safeCompany,
-    companyId,
-    role: 'admin',
-    workspaceId: uid,
-    active: true,
-    createdAt: serverTimestamp(),
-  });
-  await signOut(auth);
-  return uid;
+  try {
+    await setDoc(doc(db, 'users', uid), {
+      name: safeName,
+      phone: String(phone).trim(),
+      company: safeCompany,
+      companyId,
+      role: 'admin',
+      workspaceId: uid,
+      active: true,
+      createdAt: serverTimestamp(),
+    });
+    await signOut(auth);
+    return uid;
+  } catch (error) {
+    try { await deleteUser(credential.user); } catch (cleanupError) {}
+    try { await signOut(auth); } catch (signOutError) {}
+    throw error;
+  }
 }
 export async function loginWithPhonePin(phone, pin) {
   if (!/^\d{6,}$/.test(String(pin || ''))) throw new Error('PIN must be at least 6 digits.');
@@ -62,9 +68,15 @@ export async function createEmployeeAccount({ phone, pin, name, workspaceId, com
     const now = new Date();
     const monthKey = now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0');
     const profile = { name: String(name).trim(), phone: String(phone).trim(), role: 'employee', workspaceId, company: String(company || '').trim(), companyId: safeCompanyId, monthlyTarget: targetAmount, monthlyTargetMonth: monthKey, monthlyTargets: { [monthKey]: targetAmount }, active: true, createdAt: serverTimestamp() };
-    await setDoc(doc(db, 'users', credential.user.uid), profile);
-    await signOut(secondaryAuth);
-    return { id: credential.user.uid, ...profile, createdAt: null };
+    try {
+      await setDoc(doc(db, 'users', credential.user.uid), profile);
+      await signOut(secondaryAuth);
+      return { id: credential.user.uid, ...profile, createdAt: null };
+    } catch (error) {
+      try { await deleteUser(credential.user); } catch (cleanupError) {}
+      try { await signOut(secondaryAuth); } catch (signOutError) {}
+      throw error;
+    }
   } finally {
     await deleteApp(secondary);
   }
@@ -196,6 +208,24 @@ export async function deleteScopedRecord(profile, kind, recordId, employeeUid) {
   if (role !== 'admin' && role !== 'employee') throw new Error('Unsupported account role.');
   if (role === 'employee' && ownerUid !== uid) throw new Error('Employees can only delete their own records.');
   await deleteDoc(doc(db, 'workspaces', workspaceId, 'employeeData', ownerUid, safeKind, String(recordId)));
+}
+
+export async function saveCompanyProducts(profile, products) {
+  const { workspaceId, role } = requireWorkspaceProfile(profile);
+  if (role !== 'admin') throw new Error('Only administrators can update company products.');
+  const items = Array.isArray(products) ? products : [];
+  if (!items.length) return true;
+  const batch = writeBatch(db);
+  for (const product of items) {
+    const companyId = String(product?.companyId || '').trim();
+    const id = String(product?.id || '').trim();
+    if (!companyId || !id) throw new Error('Company and product IDs are required.');
+    batch.set(doc(db, 'workspaces', workspaceId, 'companies', companyId, 'products', id), {
+      ...product, id, companyId, workspaceId, updatedAt: serverTimestamp()
+    }, { merge: true });
+  }
+  await batch.commit();
+  return true;
 }
 
 export async function listCompanyProducts(profile, companyId) {
