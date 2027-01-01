@@ -30,7 +30,8 @@ export default function App(){
  const [pName,setPName]=useState(''),[pCode,setPCode]=useState(''),[pPurchase,setPPurchase]=useState(''),[pSale,setPSale]=useState(''),[pMrp,setPMrp]=useState(''),[pStock,setPStock]=useState('');
  const [oName,setOName]=useState(''),[oOwner,setOOwner]=useState(''),[oPhone,setOPhone]=useState(''),[oAddress,setOAddress]=useState('');
  const [eName,setEName]=useState(''),[ePhone,setEPhone]=useState(''),[ePin,setEPin]=useState('');
- const [txTitle,setTxTitle]=useState(''),[txAmount,setTxAmount]=useState(''),[txType,setTxType]=useState('Expense');\n const [reportFrom,setReportFrom]=useState(''),[reportTo,setReportTo]=useState('');
+ const [txTitle,setTxTitle]=useState(''),[txAmount,setTxAmount]=useState(''),[txType,setTxType]=useState('Expense');
+ const [reportFrom,setReportFrom]=useState(''),[reportTo,setReportTo]=useState('');
  useEffect(()=>{const sub=BackHandler.addEventListener('hardwareBackPress',()=>{if(showPreview){setShowPreview(false);return true;}if(user&&screen!=='Dashboard'){setScreen('Dashboard');return true;}if(user&&screen==='Dashboard'){Alert.alert('Exit Shapla','Do you want to exit the app?',[{text:'Cancel',style:'cancel'},{text:'Exit',style:'destructive',onPress:()=>BackHandler.exitApp()}]);return true;}return false;});return()=>sub.remove();},[user,screen,showPreview]);
  useEffect(()=>{(async()=>{const done=await AsyncStorage.getItem('shapla_admin_bootstrap_started');if(done)setAdmin({pending:true});setReady(true);})();},[]);
  const subtotal=items.reduce((s,x)=>s+Math.max(0,Number(x.qty)||0)*Math.max(0,Number(x.price)||0),0);
