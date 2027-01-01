@@ -14,6 +14,18 @@
     },
     "experiments": {
       "typedRoutes": false
-    }
+    },
+    "plugins": [
+      [
+        "expo-media-library",
+        {
+          "photosPermission": "Allow Shapla to access photos.",
+          "savePhotosPermission": "Allow Shapla to save invoice images to your gallery.",
+          "granularPermissions": [
+            "photo"
+          ]
+        }
+      ]
+    ]
   }
 }
