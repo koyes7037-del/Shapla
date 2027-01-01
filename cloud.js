@@ -161,7 +161,7 @@ function requireWorkspaceProfile(profile) {
 }
 
 function assertRecordCollection(kind) {
-  const allowed = ['outlets', 'orders', 'invoices', 'dueCollections', 'deliveries'];
+  const allowed = ['outlets', 'orders', 'invoices', 'dueCollections', 'deliveries', 'attendance', 'locationRequests'];
   if (!allowed.includes(kind)) throw new Error('Unsupported employee record type.');
   return kind;
 }
@@ -271,4 +271,13 @@ export async function saveSlab(profile, slab) {
   const payload = { ...slab, id, targetAmount: target, assignedEmployeeUids, workspaceId, updatedAt: serverTimestamp() };
   await setDoc(doc(db, 'workspaces', workspaceId, 'slabs', id), payload, { merge: true });
   return payload;
+}
+
+export async function approveEmployeeLocation(adminProfile, employeeUid, workLocation) {
+ const { workspaceId, role } = requireWorkspaceProfile(adminProfile);
+ if(role!=='admin'||!employeeUid) throw new Error('Only administrators can approve workplace GPS.');
+ const ref=doc(db,'users',String(employeeUid)),snap=await getDoc(ref);
+ if(!snap.exists()||snap.data().workspaceId!==workspaceId||snap.data().role!=='employee') throw new Error('Employee not found.');
+ await setDoc(ref,{workLocation:{latitude:Number(workLocation.latitude),longitude:Number(workLocation.longitude),approved:true,approvedAt:workLocation.approvedAt||new Date().toISOString()}},{merge:true});
+ return true;
 }
