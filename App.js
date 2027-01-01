@@ -57,7 +57,7 @@ export default function App(){
  const selectCompany=co=>{setCompany(co);setCompanyAddress(companyAddresses[co]||'');};
  const saveSelectedCompanyAddress=async()=>{if(!company.trim()){Alert.alert('Select company','Select a company before saving its address.');return;}const addresses={...companyAddresses,[company]:companyAddress.trim()};if(!await persist('shapla_company_addresses',addresses))return;if(!await persist('shapla_company_address',companyAddress.trim()))return;setCompanyAddresses(addresses);Alert.alert('Saved','এই কোম্পানির ঠিকানা সংরক্ষণ হয়েছে।');};
  const addTransaction=async()=>{if(!txTitle.trim()||Number(txAmount)<=0){Alert.alert('Invalid entry','Enter a description and amount.');return;}const next=[{id:String(Date.now()),title:txTitle.trim(),amount:Number(txAmount),type:txType,date:new Date().toLocaleDateString('en-GB')},...transactions];setTransactions(next);await persist('shapla_transactions',next);setTxTitle('');setTxAmount('');};
- const addProductToInvoice=(p)=>setItems(old=>[...old,{name:p.name,qty:'1',price:String(p.sale),costPrice:Number(p.purchase)||0,priceType:'regular'}]);
+ const addProductToInvoice=(p)=>{setItems(old=>[...old,{name:p.name,qty:'1',price:String(p.sale),costPrice:Number(p.purchase)||0,priceType:'regular'}]);setProductSearch('');};
  const escapeHtml=(v)=>String(v??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
  const makeInvoiceHtml=(inv)=>{
   const fmt=n=>'BDT '+Number(n||0).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
