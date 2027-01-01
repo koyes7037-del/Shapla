@@ -9,7 +9,13 @@ import { createAdminAuth, loginWithPhonePin, createEmployeeAccount, loadMemberDa
 const C={green:'#16834A',dark:'#145C39',pale:'#EAF7EE',bg:'#F4FBF6',ink:'#173326',muted:'#718477',white:'#FFFFFF',line:'#DCEBE0',orange:'#F4A340',red:'#D92D20'};
 const money=n=>'৳'+Number(n||0).toLocaleString('en-BD',{minimumFractionDigits:2,maximumFractionDigits:2});
 const invoiceMrpOf=p=>Number(p?.mrp??p?.mrpPrice??0)||0;
-const Field=({value,onChangeText,placeholder,keyboardType='default',secureTextEntry=false})=><TextInput value={String(value??'')} onChangeText={onChangeText} placeholder={placeholder} placeholderTextColor="#91A398" keyboardType={keyboardType} secureTextEntry={secureTextEntry} style={{backgroundColor:C.white,borderWidth:1,borderColor:C.line,borderRadius:11,paddingHorizontal:12,paddingVertical:11,fontSize:14,color:C.ink,marginTop:8}}/>;
+const Field=({value,onChangeText,placeholder,keyboardType='default',secureTextEntry=false})=>{
+ const [showPassword,setShowPassword]=useState(false);
+ return <View style={{flexDirection:'row',alignItems:'center',backgroundColor:C.white,borderWidth:1,borderColor:C.line,borderRadius:11,paddingLeft:12,paddingRight:10,marginTop:8}}>
+  <TextInput value={String(value??'')} onChangeText={onChangeText} placeholder={placeholder} placeholderTextColor="#91A398" keyboardType={keyboardType} secureTextEntry={secureTextEntry&&!showPassword} style={{flex:1,paddingVertical:11,fontSize:14,color:C.ink}}/>
+  {secureTextEntry?<TouchableOpacity onPress={()=>setShowPassword(v=>!v)} accessibilityRole="button" accessibilityLabel={showPassword?'Hide password':'Show password'} style={{padding:5,marginLeft:6}}><Text style={{fontSize:18,color:C.dark}}>{showPassword?'🙈':'👁'}</Text></TouchableOpacity>:null}
+ </View>;
+};
 const Btn=({title,onPress,outline=false})=><TouchableOpacity onPress={onPress} style={{backgroundColor:outline?C.white:C.green,borderColor:C.green,borderWidth:1,borderRadius:12,padding:13,alignItems:'center',marginTop:10}}><Text style={{color:outline?C.green:C.white,fontWeight:'800',fontSize:14}}>{title}</Text></TouchableOpacity>;
 const Label=({children})=><Text style={{fontSize:12,color:C.muted,fontWeight:'700',marginTop:12}}>{children}</Text>;
 const Card=({children,style})=><View style={[{backgroundColor:C.white,borderRadius:16,padding:14,borderWidth:1,borderColor:C.line,marginTop:12},style]}>{children}</View>;
