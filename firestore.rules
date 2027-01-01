@@ -12,6 +12,16 @@ service cloud.firestore {
         && profile().get('workspaceId', request.auth.uid) == workspaceId
         && request.auth.uid == workspaceId;
     }
+    function isActiveWorkspaceMember(workspaceId) {
+      return signedIn()
+        && profile().active == true
+        && profile().get('workspaceId', request.auth.uid) == workspaceId;
+    }
+    function isAssignedEmployee(workspaceId, employeeUid) {
+      return isActiveWorkspaceMember(workspaceId)
+        && profile().role == 'employee'
+        && request.auth.uid == employeeUid;
+    }
     match /users/{userId} {
       allow get: if signedIn() && (
         request.auth.uid == userId ||
@@ -32,16 +42,46 @@ service cloud.firestore {
       allow delete: if signedIn() && isWorkspaceAdmin(resource.data.workspaceId)
         && resource.data.role == 'employee';
     }
+
+    // Legacy shared data remains unchanged during migration.
     match /workspaces/{workspaceId}/data/{dataId} {
-      allow read, write: if signedIn()
-        && profile().active == true
-        && profile().get('workspaceId', request.auth.uid) == workspaceId;
+      allow read, write: if isActiveWorkspaceMember(workspaceId);
     }
     match /workspaces/{workspaceId}/members/{memberUid}/data/{dataId} {
       allow read, write: if signedIn() && (
-        request.auth.uid == memberUid ||
-        isWorkspaceAdmin(workspaceId)
+        request.auth.uid == memberUid || isWorkspaceAdmin(workspaceId)
       );
+    }
+
+    // Employee activity is isolated by owner UID; administrators retain workspace oversight.
+    match /workspaces/{workspaceId}/employeeData/{employeeUid}/{recordType}/{recordId} {
+      allow read: if isWorkspaceAdmin(workspaceId) || isAssignedEmployee(workspaceId, employeeUid);
+      allow create, update: if (
+        isWorkspaceAdmin(workspaceId) || isAssignedEmployee(workspaceId, employeeUid)
+      )
+      && request.resource.data.ownerUid == employeeUid
+      && request.resource.data.workspaceId == workspaceId;
+      allow delete: if isWorkspaceAdmin(workspaceId) || isAssignedEmployee(workspaceId, employeeUid);
+    }
+
+    // Company product catalog: employees can read only their assigned company's products.
+    match /workspaces/{workspaceId}/companies/{companyId}/products/{productId} {
+      allow read: if isWorkspaceAdmin(workspaceId) || (
+        isActiveWorkspaceMember(workspaceId)
+        && profile().role == 'employee'
+        && profile().get('companyId', '') == companyId
+      );
+      allow create, update, delete: if isWorkspaceAdmin(workspaceId);
+    }
+
+    // Slabs are administrator-managed; employees can read only Slabs assigned to them.
+    match /workspaces/{workspaceId}/slabs/{slabId} {
+      allow read: if isWorkspaceAdmin(workspaceId) || (
+        isActiveWorkspaceMember(workspaceId)
+        && profile().role == 'employee'
+        && request.auth.uid in resource.data.assignedEmployeeUids
+      );
+      allow create, update, delete: if isWorkspaceAdmin(workspaceId);
     }
   }
 }
